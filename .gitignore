@@ -1,0 +1,25 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.v2
+*.sqlite3*
+timecoder/app/results/
+timecoder/app/workdir/
+timecoder/app/runtime_jobs.json
+.local-admin.txt
+
+# Original delivery archive and runtime locks
+*.zip
+*.lock
+.env.*
+!.env.example
+!.env.proxy.example
+.DS_Store
+
+workdir/
+*.log
+
+.server-admin.txt
+clipstudio/web/local-fonts/*
+!clipstudio/web/local-fonts/year-review/

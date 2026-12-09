@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Очередь · VK Clips Studio</title>
+  <link rel="stylesheet" href="/assets/studio.css">
+  <script src="/assets/queue-page.js" defer></script>
+</head>
+<body class="studio-shell">
+  <header class="top"><div class="wrap brand"><a class="studio-brand" href="/"><span class="mark" aria-hidden="true">▶</span> VK Clips Studio</a><a class="mode" href="/">Сборка</a><span class="mode active">Очередь</span><a class="mode" href="/assets/settings.html">Настройки</a></div></header>
+  <main class="wrap queue-page">
+    <div class="queue-page-heading">
+      <h1>Очередь видео</h1>
+      <div class="queue-filters">
+        <input id="queue-search" type="search" placeholder="Поиск по названию" aria-label="Поиск по названию">
+        <select id="queue-filter" aria-label="Состояние видео"><option value="all">Все видео</option><option value="active">В работе</option><option value="complete">Готовые</option><option value="failed">С ошибками</option></select>
+      </div>
+    </div>
+    <p id="queue-page-status" class="note" role="status">Получаем список видео…</p>
+    <div id="queue-grid" class="queue-grid"></div>
+  </main>
+</body>
+</html>

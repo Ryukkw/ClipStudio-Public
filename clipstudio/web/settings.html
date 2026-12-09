@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Настройки · VK Clips Studio</title>
+  <link rel="stylesheet" href="/assets/studio.css">
+  <script src="/assets/settings.js" defer></script>
+</head>
+<body class="studio-shell">
+  <header class="top"><div class="wrap brand"><a href="/">VK Clips Studio</a><a class="mode" href="/">Сборка</a><a class="mode" href="/assets/queue.html">Очередь</a><span class="mode active">Настройки</span></div></header>
+  <main class="wrap settings-page">
+    <h1>Настройки</h1>
+    <p id="settings-status" class="message" role="status">Загружаем настройки…</p>
+    <form id="server-settings" hidden>
+      <section class="panel">
+        <h2>Модели</h2>
+        <label>Ключ OpenRouter<input name="OPENROUTER_API_KEY" type="password" maxlength="256" autocomplete="off"></label>
+        <p id="settings-key-state" class="note"></p>
+        <label>Распознавание речи<select name="CLIPSTUDIO_TRANSCRIPTION"><option value="whisper">Whisper на сервере</option><option value="openrouter">Scribe v2 через OpenRouter</option></select></label>
+      </section>
+      <section class="panel">
+        <h2>Параллельная работа</h2>
+        <label>Одновременных скачиваний<input name="CLIPSTUDIO_DOWNLOAD_WORKERS" type="number" min="1" step="1" required></label>
+        <label>Одновременных обработок<input name="CLIPSTUDIO_ANALYSIS_WORKERS" type="number" min="1" step="1" required></label>
+        <p class="note">Новые лимиты действуют после перезапуска сервера.</p>
+      </section>
+      <section class="panel">
+        <h2>Экспорт</h2>
+        <label>Потоков FFmpeg на задачу<input name="CLIPSTUDIO_FFMPEG_THREADS" type="number" min="1" step="1" placeholder="Автоматически"></label>
+        <label>Пресет кодирования<select name="CLIPSTUDIO_ENCODE_PRESET"><option value="fast">Fast</option><option value="veryfast">Veryfast</option><option value="ultrafast">Ultrafast</option></select></label>
+      </section>
+      <button id="settings-save" type="submit">Сохранить настройки</button>
+    </form>
+  </main>
+</body>
+</html>

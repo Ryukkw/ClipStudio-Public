@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VK Clips Studio</title>
+  <script>
+    if (location.pathname === "/studio" && /^[a-f0-9-]{36}$/.test(new URLSearchParams(location.search).get("project") || location.hash.slice(1))) {
+      document.documentElement.classList.add("intake-project");
+    }
+  </script>
+  <link rel="stylesheet" href="/assets/studio.css">
+  <link rel="stylesheet" href="/assets/project-light.css?v=compact-broadcast-preset">
+  <script src="/assets/studio.js?v=year-review" defer></script>
+  <script src="/assets/live.js" defer></script>
+</head>
+<body class="studio-shell">
+  <header class="top"><div class="wrap brand"><a class="studio-brand" href="/"><span class="mark" aria-hidden="true">▶</span> VK Clips Studio</a><a id="assembly-nav" class="mode active" href="/">Сборка</a><a id="queue-nav" class="mode" href="/assets/queue.html">Очередь</a><a class="mode" href="/assets/settings.html">Настройки</a></div></header>
+  <header class="intake-header" hidden>
+    <a class="intake-brand" href="/#queue">ClipStudio<span>.</span></a>
+    <nav aria-label="Разделы приложения">
+      <a href="/#queue">Очередь</a>
+      <a href="/#tasks" aria-current="page">Задачи</a>
+      <a href="/#broadcasts">Трансляции</a>
+      <a href="/#clips">Все клипы</a>
+      <a href="/#settings">Настройки</a>
+    </nav>
+  </header>
+  <main class="wrap assembly">
+    <div class="intro" id="import-heading">
+      <h1>Загрузить видео или записать эфир</h1>
+      <nav class="source-modes" aria-label="Тип источника">
+        <a id="mode-video" href="/">Видео</a><a id="mode-live" href="/?mode=live">Эфир</a>
+      </nav>
+    </div>
+    <div class="project-heading" id="project-heading" hidden>
+      <div class="project-heading-tools">
+        <a href="/assets/queue.html">Все видео</a>
+        <div id="broadcast-view" role="group" aria-label="Вид трансляции" hidden>
+          <button type="button" class="secondary" id="broadcast-view-transcript" aria-pressed="true">Стенограмма справа</button>
+          <button type="button" class="secondary" id="broadcast-view-clips" aria-pressed="false">Клипы справа</button>
+        </div>
+      </div>
+      <h1 id="project-title">Проект</h1>
+    </div>
+    <p class="message" id="status" role="status" aria-live="polite" hidden></p>
+    <div class="layout" id="import-layout">
+      <section class="panel source" aria-labelledby="source-title">
+        <h2 id="source-title">Источник</h2>
+        <label class="drop" id="drop" for="video">
+          <span class="upload-mark" aria-hidden="true">↑</span>
+          <strong id="filename">Выберите видео или перетащите сюда</strong>
+          <span id="formats">MP4, MOV, MKV, WebM и другие</span>
+          <input id="video" form="settings" name="video" type="file" accept=".mp4,.mov,.mkv,.webm,.m4v,.avi,.mpeg,.mpg,.ts">
+        </label>
+        <label class="source-link" for="video-url"><span id="source-link-label">Или ссылка на видео</span>
+          <input id="video-url" form="settings" name="video_url" type="url" placeholder="https://…" aria-describedby="link-sources">
+        </label>
+        <p class="note" id="link-sources">Публичные ссылки VK Видео, YouTube, Rutube или прямые ссылки на видеофайлы.</p>
+      </section>
+      <section id="source-monitor" class="panel source-monitor">
+        <h2 id="source-monitor-title">Предпросмотр</h2>
+        <div id="broadcast-tools" class="broadcast-tools" hidden>
+          <label>Оформление клипов
+            <select id="broadcast-clip-preset">
+              <option value="">Стандартное</option>
+              <option value="year-review">Итоги года</option>
+            </select>
+          </label>
+          <p id="broadcast-progress" class="note" role="status"></p>
+          <button id="broadcast-latest" type="button" class="secondary" hidden>К последнему фрагменту</button>
+          <button id="broadcast-stop" type="button" class="secondary" hidden>Остановить запись</button>
+        </div>
+        <div class="source-screen">
+          <p id="preview-empty">Выберите видео для предпросмотра</p>
+          <video id="preview" controls hidden playsinline></video>
+        </div>
+      </section>
+      <form id="settings" class="panel">
+        <h2>Настройки нарезки</h2>
+        <label>Формат
+          <select name="aspect"><option value="vertical">Вертикальный 9:16</option><option value="tall">Вертикальный 9:19</option><option value="landscape">Горизонтальный 16:9</option><option value="square">Квадрат 1:1</option><option value="original">Исходные пропорции</option></select>
+        </label>
+        <label>Количество клипов <select name="limit"><option value="0">Решает ИИ</option><option value="1">До 1</option><option value="2">До 2</option><option value="3">До 3</option><option value="5">До 5</option><option value="8">До 8</option><option value="12">До 12</option></select></label>
+        <label>Модель отбора
+          <select id="provider" name="provider"><option value="openrouter">OpenRouter</option><option value="ollama">Ollama · локально</option></select>
+        </label>
+        <label id="key-row">API-ключ OpenRouter <input name="key" type="password" autocomplete="off" placeholder="Введите ключ"></label>
+        <p class="note" id="provider-note">OpenRouter получает текст расшифровки. Видео и звук обрабатываются локально.</p>
+        <button id="submit" type="submit">Создать клипы</button>
+      </form>
+      <form class="panel" id="live-form" hidden>
+        <h2>Настройки эфира</h2>
+        <label>Интервал анализа, с<input name="interval" type="number" min="20" max="300" value="60" required></label>
+        <label>Клипов из интервала<select name="limit"><option value="0">Решает ИИ</option><option value="1">До 1</option><option value="2">До 2</option><option value="3">До 3</option><option value="5">До 5</option></select></label>
+        <label>Кадр<select name="aspect"><option value="vertical">9:16</option><option value="tall">9:19</option><option value="landscape">16:9</option><option value="square">1:1</option><option value="original">Пропорции видео</option></select></label>
+        <label>Режим<select name="provider"><option value="openrouter">Анализ через OpenRouter</option><option value="ollama">Анализ через Ollama</option><option value="record">Только запись</option></select></label>
+        <label id="live-key-label">API-ключ OpenRouter<input name="key" type="password" autocomplete="off"></label>
+        <p id="live-audio-note" class="note" hidden>Звук интервалов передаётся в OpenRouter для распознавания.</p>
+        <button id="start-live" type="submit">Начать запись</button>
+        <button id="mark-live" type="button" class="secondary" hidden>Пометить текущий интервал</button>
+        <button id="stop-live" type="button" class="secondary" hidden>Остановить запись</button>
+        <details class="recent-projects">
+          <summary>История эфиров</summary>
+          <nav id="live-history" aria-label="История эфиров"></nav>
+        </details>
+      </form>
+    </div>
+    <section class="panel" id="live-workspace" hidden>
+      <h2 id="live-title">Интервалы эфира</h2>
+      <p id="live-status" class="message" role="status" hidden></p>
+      <p id="live-queue" class="note" role="status" hidden></p>
+      <button id="assemble-live" type="button" class="secondary" hidden>Открыть полную запись</button>
+      <div id="live-windows"></div>
+    </section>
+    <div id="project-layout" class="project-layout" hidden></div>
+    <section class="results" aria-labelledby="results-title" hidden id="results">
+      <h2 id="results-title">Клипы проекта</h2>
+      <p id="clips-empty" class="note">Клипы появятся здесь после обработки.</p>
+      <div class="clips" id="clips"></div>
+    </section>
+    <section class="panel transcript-workspace" id="transcript-workspace" hidden>
+      <h2>Найти свой фрагмент</h2>
+      <button type="button" class="secondary" id="prepare-transcript" hidden>Подготовить стенограмму</button>
+      <div id="transcript-content" hidden>
+        <div class="transcript-grid">
+          <section id="project-topics" aria-labelledby="topics-title">
+            <h3 id="topics-title">Дополнительные темы</h3>
+            <div class="reselect-tools">
+              <button id="analyze-topics" class="secondary" type="button">Проанализировать темы</button>
+              <button id="reselect" class="secondary" type="button">Найти ещё клипы</button>
+            </div>
+            <p id="topics-note" class="note"></p>
+            <div id="topics" class="transcript-list"></div>
+          </section>
+          <div>
+            <h3 id="transcript-subtitle">Стенограмма</h3>
+            <p class="note" id="transcript-hint">Нажмите на слово, чтобы запустить видео, или выделите текст для клипа.</p>
+            <input id="transcript-query" type="search" placeholder="Поиск по речи" aria-label="Поиск по стенограмме">
+            <div id="transcript-find-controls" class="transcript-find-controls" hidden>
+              <output id="transcript-find-count" aria-live="polite"></output>
+              <button id="transcript-find-prev" type="button" class="secondary" aria-label="Предыдущее совпадение" title="Предыдущее совпадение">↑</button>
+              <button id="transcript-find-next" type="button" class="secondary" aria-label="Следующее совпадение" title="Следующее совпадение">↓</button>
+            </div>
+            <button id="transcript-follow" class="secondary" type="button" hidden>К текущему слову</button>
+            <p id="transcript-parts" class="transcript-prose" tabindex="0" aria-labelledby="transcript-subtitle"></p>
+            <p id="transcript-empty" class="note" role="status" hidden></p>
+            <div id="transcript-selection" hidden>
+              <output id="transcript-selection-time"></output>
+              <button id="transcript-create-clip" type="button">Сделать клип</button>
+            </div>
+            <form id="transcript-word-editor" class="transcript-word-editor" hidden>
+              <label>Текст с <output id="transcript-word-time"></output><input id="transcript-word-text" type="text" maxlength="120" required></label>
+              <button type="submit">Сохранить слово</button>
+              <button type="button" id="word-in" class="secondary">Начало клипа</button>
+              <button type="button" id="word-out" class="secondary">Конец клипа</button>
+              <p id="transcript-word-status" class="note" role="status"></p>
+            </form>
+            <div class="page-controls"><button id="transcript-prev" type="button" class="secondary">Назад</button><output id="transcript-position"></output><button id="transcript-next" type="button" class="secondary">Дальше</button></div>
+          </div>
+        </div>
+        <form id="manual-clip" class="manual-clip">
+          <div class="clip-title-field">
+            <label>Название<input name="title" maxlength="120" placeholder="Название клипа"></label>
+            <button type="button" class="secondary" id="generate-clip-title">Сгенерировать</button>
+            <p id="clip-title-status" class="note" role="status" hidden></p>
+          </div>
+          <label>Начало, с<input name="start" type="number" min="0" step=".001" required></label>
+          <label>Конец, с<input name="end" type="number" min="0" step=".001" required></label>
+          <button type="submit">Создать клип из фрагмента</button>
+        </form>
+      </div>
+    </section>
+  </main>
+  <div id="transcript-word-menu" class="clip-word-menu" popover aria-label="Границы клипа">
+    <button id="transcript-menu-start" type="button">Начало клипа</button>
+    <button id="transcript-menu-end" type="button">Конец клипа</button>
+  </div>
+  <template id="clip-template">
+    <article class="panel clip">
+      <video controls preload="metadata" playsinline></video>
+      <div class="clip-copy">
+        <div class="time"></div>
+        <h3></h3>
+        <p></p>
+        <div class="downloads"><a download>Скачать MP4</a><a download>Скачать SRT</a><a class="edit-link">Редактировать</a><a class="cover-link">Обложка</a></div>
+      </div>
+    </article>
+  </template>
+</body>
+</html>

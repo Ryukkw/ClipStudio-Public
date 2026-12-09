@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="ru" class="light-editor">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Редактор клипа · ClipStudio</title>
+  <link rel="stylesheet" href="/assets/studio.css">
+  <link rel="stylesheet" href="/assets/project-light.css">
+  <link rel="stylesheet" href="/assets/editor-light.css?v=year-review-caption-wrap">
+  <script src="/assets/clip-edit.js?v=year-review-caption-wrap" defer></script>
+  <script src="/assets/cover.js?v=drag-background" defer></script>
+</head>
+<body class="studio-shell editor-shell">
+  <header class="top">
+    <div class="intake-header">
+      <a class="intake-brand" href="/#queue">ClipStudio<span>.</span></a>
+      <nav aria-label="Разделы приложения">
+        <a href="/#queue">Очередь</a>
+        <a href="/#tasks">Задачи</a>
+        <a href="/#broadcasts">Трансляции</a>
+        <a href="/#clips">Все клипы</a>
+        <a href="/#settings">Настройки</a>
+      </nav>
+    </div>
+    <div class="wrap editor-toolbar">
+      <a id="back" class="editor-back" href="/">← Проект</a>
+      <div class="clip-name">
+        <h1><button id="title" type="button" title="Изменить название клипа" disabled>Редактор клипа</button></h1>
+        <form id="rename-clip" hidden>
+          <div class="rename-clip-fields">
+            <input id="clip-name-input" type="text" maxlength="120" aria-label="Название клипа" required>
+            <textarea id="clip-name-lines" rows="2" maxlength="120" aria-label="Название клипа, до двух строк" hidden disabled></textarea>
+            <button type="button" class="secondary" id="suggest-clip-title">Сгенерировать</button>
+            <button type="submit" class="secondary">Сохранить</button>
+          </div>
+          <div id="clip-title-suggestions" aria-label="Варианты названия" hidden></div>
+        </form>
+      </div>
+      <nav id="editor-actions" class="editor-actions" aria-label="Действия с клипом" hidden>
+        <button type="button" id="open-cover" class="secondary" aria-haspopup="dialog">Обложка</button>
+        <button type="button" id="save-draft" class="secondary" aria-live="polite">Сохранить черновик</button>
+        <details class="editor-export">
+          <summary>Экспорт</summary>
+          <div class="editor-export-menu">
+            <button type="button" id="export">Экспортировать ZIP</button>
+            <div class="downloads exports" id="exports" hidden>
+              <a id="mp4" download>Скачать MP4</a>
+              <a id="srt" download>Скачать SRT</a>
+              <a id="download-cover" download>Скачать обложку</a>
+            </div>
+            <p id="older-export" class="note" hidden>При скачивании ClipStudio сначала экспортирует текущий монтаж.</p>
+          </div>
+        </details>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap edit-page">
+    <p id="edit-status" class="message" role="status">Открываем клип…</p>
+    <div class="edit-workspace" id="workspace" hidden>
+      <section class="panel monitor">
+        <h2>Предпросмотр</h2>
+        <div class="edit-player">
+          <div id="frame">
+            <video id="video" playsinline preload="metadata"></video>
+            <img id="preset-artwork" alt="" hidden>
+            <div id="caption-preview" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="transport">
+          <button type="button" id="play" class="secondary">Воспроизвести</button>
+          <output id="position"></output>
+          <output id="cut-duration"></output>
+        </div>
+      </section>
+      <section class="panel sequence">
+        <div class="sequence-tools">
+          <h2>Таймлайн</h2>
+          <button type="button" id="split" class="secondary" title="Разрезать (S)">Разрезать</button>
+          <button type="button" id="remove-range" class="secondary" title="Удалить выделенный отрезок (Delete)">Удалить отрезок</button>
+          <button type="button" id="undo" class="secondary" title="Отменить (Ctrl+Z)">Отменить</button>
+          <button type="button" id="redo" class="secondary" title="Вернуть (Ctrl+Y или Ctrl+Shift+Z)">Вернуть</button>
+          <div class="trim">
+            <div class="trim-boundary">
+              <label>Начало, с<input id="start" type="number" min="0" step=".001"></label>
+              <button type="button" id="mark-start" class="secondary">Начало по позиции</button>
+            </div>
+            <div class="trim-boundary">
+              <label>Конец, с<input id="end" type="number" min="0" step=".001"></label>
+              <button type="button" id="mark-end" class="secondary">Конец по позиции</button>
+            </div>
+          </div>
+        </div>
+        <div id="timeline-scroll" class="timeline-scroll" tabindex="0" aria-label="Таймлайн, Ctrl и колесо для масштаба">
+        <div class="tracks">
+          <label for="seek">Время</label><div class="timeline-seek"><input id="seek" aria-label="Позиция на таймлайне" type="range" min="0" step="1" value="0"></div>
+          <span aria-hidden="true"></span><div id="ruler" class="ruler" aria-hidden="true"></div>
+          <span>V1 Видео</span><div id="video-track" class="track"></div>
+          <span>Камера</span><div id="camera-track" class="track" tabindex="0" aria-label="Смены ракурса"></div>
+          <span>CC Субтитры</span><div id="caption-track" class="track"></div>
+        </div>
+        </div>
+      </section>
+      <aside class="panel motion">
+        <h2>Свойства клипа</h2>
+        <div class="properties editor-properties">
+          <label>Шаблон<select id="clip-preset">
+            <option value="standard">Стандартный</option>
+            <option value="year-review">Итоги года</option>
+          </select></label>
+          <h3>Кадрирование</h3>
+          <label>Кадр<select id="aspect">
+            <option value="source">Как в клипе</option>
+            <option value="original">Исходный</option>
+            <option value="landscape">16:9</option>
+            <option value="vertical">9:16</option>
+          </select></label>
+          <label>Кадрирование<select id="framing"><option value="fit">Вписать</option><option value="fill">Заполнить</option></select></label>
+          <label>Позиция X<input id="pan-x" type="range" min="-100" max="100" value="0"></label>
+          <label>Позиция Y<input id="pan-y" type="range" min="-100" max="100" value="0"></label>
+          <label>Масштаб <output id="zoom-label"></output><input id="zoom" type="range" min="100" max="250" value="100"></label>
+          <button type="button" id="remove-camera-point" class="secondary" hidden>Удалить смену кадра</button>
+          <h3>Звук</h3>
+          <label>Громкость <output id="volume-label"></output><input id="volume" type="range" min="0" max="100" value="100"></label>
+          <h3>Оформление субтитров</h3>
+          <label>Стиль текста<select id="style"><option value="white">Белый</option><option value="large">Крупный белый</option><option value="yellow">Жёлтый</option></select></label>
+          <label class="check-option"><input id="highlight" type="checkbox"> Подсвечивать слова</label>
+          <label>Цвет подсветки<input id="highlight-color" type="color" value="#ffe700"></label>
+          <span id="word-timing-status" class="note" hidden></span>
+        </div>
+      </aside>
+      <aside class="panel inspector">
+        <h2>Субтитры</h2>
+        <div class="caption-views" aria-label="Вид субтитров">
+          <button type="button" id="view-words" class="secondary" aria-pressed="true" aria-haspopup="menu">По словам</button>
+          <button type="button" id="view-cues" class="secondary" aria-pressed="false">Реплики</button>
+        </div>
+        <div class="replace-tools">
+          <input id="find-text" aria-label="Найти в субтитрах" placeholder="Найти">
+          <input id="replace-text" aria-label="Заменить на" placeholder="Заменить на">
+          <button id="replace-all" class="secondary" type="button">Заменить все</button>
+          <button id="clean-caption-punctuation" class="secondary" type="button">Убрать запятые и точки</button>
+        </div>
+        <div id="clip-words" class="clip-words"></div>
+        <form id="clip-word-editor" class="transcript-word-editor" hidden>
+          <label><span><span id="clip-word-label">Слово с</span> <output id="clip-word-time"></output></span><input id="clip-word-text" type="text" maxlength="120" required></label>
+          <button type="submit">Применить</button>
+          <button type="button" id="clip-word-delete" class="secondary">Удалить слово</button>
+        </form>
+        <div id="clip-word-menu" class="clip-word-menu" role="menu" hidden>
+          <button type="button" id="clip-word-menu-edit" role="menuitem">Изменить слово</button>
+          <button type="button" id="clip-word-menu-line" role="menuitem">Создать строку</button>
+          <button type="button" id="merge-caption-words" role="menuitem">Объединить со следующим словом</button>
+          <button type="button" id="clip-word-menu-block" role="menuitem">Создать блок</button>
+          <button type="button" id="clip-word-menu-text" role="menuitem">Добавить текст</button>
+          <button type="button" id="clip-word-menu-delete" role="menuitem">Удалить слово</button>
+        </div>
+        <div id="removed-caption-menu" class="clip-word-menu" role="menu" hidden>
+          <button type="button" id="restore-cut" role="menuitem">Восстановить фрагмент</button>
+        </div>
+        <div id="cues" class="cues" hidden></div>
+        <button type="button" id="add" class="secondary" hidden>Добавить реплику</button>
+      </aside>
+    </div>
+  </main>
+  <div id="caption-layout-menu" class="clip-word-menu" role="menu" aria-label="Строки субтитров" hidden>
+    <button type="button" role="menuitem" data-lines="1">В 1 строку</button>
+    <button type="button" role="menuitem" data-lines="2">В 2 строки</button>
+    <button type="button" role="menuitem" data-lines="3">В 3 строки</button>
+  </div>
+  <div id="camera-point-menu" class="clip-word-menu" role="menu" aria-label="Точка камеры" hidden>
+    <button type="button" id="create-camera-point" role="menuitem">Создать точку здесь</button>
+    <button type="button" id="copy-camera-point" role="menuitem">Скопировать точку</button>
+    <button type="button" id="paste-camera-point" role="menuitem">Вставить точку здесь</button>
+    <button type="button" id="delete-camera-point" role="menuitem">Удалить точку</button>
+  </div>
+  <dialog id="cover-dialog" class="panel cover-dialog" aria-labelledby="cover-heading">
+    <header><h2 id="cover-heading">Обложка клипа</h2><button type="button" id="close-cover" class="secondary">Вернуться к монтажу</button></header>
+    <div class="cover-layout">
+      <div class="cover-preview">
+        <div class="cover-stage"><canvas id="cover-canvas" width="720" height="1280" aria-label="Предпросмотр обложки"></canvas></div>
+        <section class="cover-frame-picker" aria-labelledby="cover-frame-heading">
+          <div class="cover-frame-heading">
+            <h3 id="cover-frame-heading">Кадры клипа</h3>
+            <output id="cover-frame-status" role="status"></output>
+            <button type="button" id="cover-frames-prev" class="secondary" aria-label="Предыдущие кадры">‹</button>
+            <button type="button" id="cover-frames-next" class="secondary" aria-label="Следующие кадры">›</button>
+          </div>
+          <div id="cover-frames" class="cover-frames" role="group" aria-label="Выбор кадра"></div>
+          <input id="cover-frames-scroll" type="range" min="0" max="0" value="0" step="1"
+                 aria-label="Прокрутка кадров клипа" disabled>
+        </section>
+      </div>
+      <div class="cover-tools">
+        <div class="cover-actions">
+          <button type="button" id="cover-design">Создать обложку с ИИ</button>
+          <button type="button" id="cover-style" class="secondary">Оформить без ИИ</button>
+        </div>
+        <label>Заголовок<textarea id="cover-text" rows="2" maxlength="200" placeholder="Текст обложки"></textarea></label>
+        <button type="button" id="cover-title" class="secondary">Вставить название клипа</button>
+        <label>Оформление<select id="cover-theme"><option value="plain">Чистый кадр</option><option value="editorial">Постер</option><option value="banner">Заголовок на плашке</option></select></label>
+        <label>Пропорции <select id="cover-aspect"><option value="vertical">9:16</option><option value="tall">9:19</option><option value="landscape">16:9</option><option value="square">1:1</option></select></label>
+        <details>
+        <summary>Изображение и кадрирование</summary>
+        <div class="cover-actions">
+          <button type="button" id="cover-frame" class="secondary">Текущий кадр</button>
+          <button type="button" id="cover-auto" class="secondary">Подобрать кадр</button>
+        </div>
+        <label>Своё изображение<input id="cover-upload" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <div class="properties">
+          <label>Фон X<input id="cover-bg-x" type="range" min="-100" max="100" value="0"></label>
+          <label>Фон Y<input id="cover-bg-y" type="range" min="-100" max="100" value="0"></label>
+          <label>Масштаб фона<input id="cover-bg-zoom" type="range" min="100" max="250" value="100"></label>
+          <label>Яркость фона<input id="cover-brightness" type="range" min="55" max="150" value="100"></label>
+        </div>
+        </details>
+        <details>
+        <summary>Шрифт и положение заголовка</summary>
+        <div class="properties">
+          <label>Шрифт<select id="cover-font"><option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="Impact">Impact</option></select></label>
+          <label>Цвет текста<input id="cover-color" type="color" value="#ffffff"></label>
+          <label>Размер текста<input id="cover-size" type="range" min="3" max="15" value="8"></label>
+          <label>Затемнение<input id="cover-shade" type="range" min="0" max="85" value="45"></label>
+          <label>Положение X<input id="cover-x" type="range" min="10" max="90" value="50"></label>
+          <label>Положение Y<input id="cover-y" type="range" min="10" max="90" value="73"></label>
+        </div>
+        </details>
+        <details>
+          <summary>Настройки ИИ</summary>
+          <p class="note">GPT‑6.2 подбирает заголовок, а GPT Image удаляет оформление исходного видео и встраивает заголовок в обложку.</p>
+          <label>Описание обработки<textarea id="cover-instruction" rows="2" maxlength="600"></textarea></label>
+          <label>API-ключ OpenRouter<input id="cover-key" type="password" autocomplete="off" placeholder="Или ключ из настроек сервера"></label>
+          <button type="button" id="cover-ai" class="secondary">Обработать только фон</button>
+        </details>
+      </div>
+    </div>
+    <footer class="cover-footer">
+      <p id="cover-status" class="note" role="status"></p>
+      <button type="button" id="cover-save">Сохранить обложку</button>
+      <a id="cover-download" hidden download>Скачать JPG</a>
+    </footer>
+  </dialog>
+  <template id="cue-template">
+    <div class="cue">
+      <div class="cue-actions">
+        <label>С<input type="number" min="0" step=".001" class="cue-start"></label>
+        <label>До<input type="number" min="0" step=".001" class="cue-end"></label>
+        <button type="button" class="secondary jump">К реплике</button>
+        <button type="button" class="secondary remove" aria-label="Удалить реплику">×</button>
+      </div>
+      <div class="cue-text">
+        <div class="cue-word-highlight" aria-hidden="true"></div>
+        <textarea rows="2" maxlength="1000" aria-label="Текст реплики"></textarea>
+      </div>
+      <div class="cue-edit-actions">
+        <button type="button" class="secondary split-cue">Разделить по курсору видео</button>
+        <button type="button" class="secondary merge-cue">Объединить со следующей</button>
+      </div>
+    </div>
+  </template>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Новая задача · ClipStudio</title>
+  <link rel="stylesheet" href="/assets/intake.css?v=broadcast-context">
+  <script src="/assets/intake.js?v=unlimited-video" defer></script>
+</head>
+<body>
+  <header>
+    <span class="brand">ClipStudio<span class="dot">.</span></span>
+    <nav aria-label="Разделы приложения">
+      <a href="#queue" aria-current="page">Очередь</a>
+      <a href="#tasks">Задачи</a>
+      <a href="#broadcasts">Трансляции</a>
+      <a href="#clips">Все клипы</a>
+      <a href="#settings">Настройки</a>
+    </nav>
+  </header>
+  <main>
+    <section class="tab-panel intake" data-tab="queue" aria-labelledby="title">
+      <div class="marker" aria-hidden="true">НОВАЯ<br>ЗАДАЧА</div>
+      <h1 id="title">Добавьте видео<span class="dot">.</span></h1>
+      <p class="intro">Загрузите файл или вставьте ссылку на видео.</p>
+      <form id="intake">
+        <fieldset>
+          <legend class="sr-only">Источник видео</legend>
+          <div class="modes">
+            <label><input type="radio" name="kind" value="file" checked><span>Видеофайл</span></label>
+            <label><input type="radio" name="kind" value="link"><span>Ссылка</span></label>
+            <label><input type="radio" name="kind" value="broadcast"><span>Трансляция</span></label>
+          </div>
+          <label id="drop" class="drop">
+            <input id="video" type="file" name="video" accept=".mp4,.mov,.mkv,.webm,.m4v,.avi,.mpeg,.mpg,.ts" required>
+            <span class="plus" aria-hidden="true">+</span>
+            <strong id="file-name">Выберите или перетащите файл</strong>
+            <small>MP4, MOV, MKV, WebM и другие</small>
+          </label>
+          <div id="link-field" class="link-field" hidden>
+            <label for="url">Ссылка на видео</label>
+            <input id="url" name="url" type="url" placeholder="https://…" maxlength="4096" required disabled>
+            <small>Например, ссылка на VK Видео, YouTube или Rutube</small>
+          </div>
+          <label id="broadcast-stream-field" class="broadcast-stream-field" hidden>
+            Найденные эфиры
+            <select id="broadcast-stream" aria-label="Найденные эфиры"></select>
+          </label>
+        </fieldset>
+        <div class="actions">
+          <button type="submit">Добавить задачу</button>
+          <p id="status" role="status"></p>
+        </div>
+      </form>
+    </section>
+    <section class="tab-panel tasks" data-tab="tasks" aria-labelledby="tasks-title" hidden>
+      <h1 id="tasks-title">Задачи<span class="dot">.</span></h1>
+      <p class="empty" id="empty">Загрузка списка…</p>
+      <ul id="task-list"></ul>
+    </section>
+    <section class="tab-panel broadcasts" data-tab="broadcasts" aria-labelledby="broadcasts-title" hidden>
+      <h1 id="broadcasts-title">Трансляции<span class="dot">.</span></h1>
+      <p id="broadcast-list-status" class="empty" role="status">Загружаем трансляции…</p>
+      <ul id="broadcast-list"></ul>
+    </section>
+    <section class="tab-panel settings" data-tab="settings" aria-labelledby="settings-title" hidden>
+      <h1 id="settings-title">Настройки<span class="dot">.</span></h1>
+      <form id="key-form" class="key-form">
+        <label for="openrouter-key">API-ключ OpenRouter</label>
+        <p id="key-state">Проверяем настройки…</p>
+        <input id="openrouter-key" type="password" name="OPENROUTER_API_KEY"
+               maxlength="256" required spellcheck="false" autocomplete="off" aria-describedby="key-state">
+        <div class="actions">
+          <button type="submit">Сохранить ключ</button>
+          <p id="key-status" role="status"></p>
+        </div>
+      </form>
+      <form id="broadcast-settings" class="key-form">
+        <label for="broadcast-interval">Интервал распознавания эфира, с</label>
+        <input id="broadcast-interval" type="number" value="120" min="20" max="300"
+               required>
+        <label for="broadcast-context">Контекст из предыдущего отрезка, с</label>
+        <input id="broadcast-context" type="number" value="30" min="0" max="300" required>
+        <div class="actions">
+          <button type="submit">Сохранить настройки эфира</button>
+          <p id="broadcast-settings-status" role="status"></p>
+        </div>
+      </form>
+      <section class="key-form usage-card" aria-labelledby="usage-title">
+        <h3 id="usage-title">Расходы OpenRouter</h3>
+        <p>По текущему API-ключу, включая запросы из других приложений с этим ключом.</p>
+        <dl class="usage-totals">
+          <div><dt>Сегодня</dt><dd id="usage-today">—</dd></div>
+          <div><dt>За всё время</dt><dd id="usage-total">—</dd></div>
+        </dl>
+        <div class="actions">
+          <button id="usage-refresh" type="button">Обновить</button>
+          <p id="usage-status" role="status"></p>
+        </div>
+      </section>
+    </section>
+    <section class="tab-panel clip-feed" data-tab="clips" aria-labelledby="clips-title" hidden>
+      <h1 id="clips-title">Все клипы<span class="dot">.</span></h1>
+      <p class="empty" id="clip-feed-status" role="status">Загрузка клипов…</p>
+      <ul id="clip-feed-list"></ul>
+    </section>
+  </main>
+</body>
+</html>
