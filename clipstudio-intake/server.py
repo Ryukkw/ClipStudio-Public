@@ -1,19 +1,22 @@
 """Local intake for video processing tasks."""
 
 import os
+from ipaddress import IPv4Address, IPv4Network
 import logging
 import shutil
+import socket
 import sqlite3
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path, PurePosixPath
-from threading import Lock
+from threading import Lock, Thread
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 from flask import Flask, jsonify, request, send_from_directory
-from waitress import serve
+from waitress import create_server, serve, wasyncore
 
 HERE = Path(__file__).resolve().parent
 FORMATS = {".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi", ".mpeg", ".mpg", ".ts"}
@@ -21,7 +24,84 @@ sys.path.insert(0, str(HERE.parent / "clipstudio"))
 import server as studio
 
 
-def create_app(data_dir):
+PRIVATE_NETWORKS = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
+
+
+def local_network_address():
+    if sys.platform == "darwin":
+        ports = subprocess.run(["/usr/sbin/networksetup", "-listallhardwareports"],
+                               capture_output=True, text=True, timeout=3).stdout
+        for port in ports.split("\n\n"):
+            lines = port.splitlines()
+            if "Hardware Port: Wi-Fi" in lines:
+                device = next((line.removeprefix("Device: ") for line in lines if line.startswith("Device: ")), "")
+                if device:
+                    address = subprocess.run(["/usr/sbin/ipconfig", "getifaddr", device],
+                                             capture_output=True, text=True, timeout=3).stdout.strip()
+                    if address:
+                        return address
+        route = subprocess.run(["/sbin/route", "-n", "get", "default"],
+                               capture_output=True, text=True, timeout=3).stdout
+        device = next((line.strip().removeprefix("interface: ") for line in route.splitlines()
+                       if line.strip().startswith("interface: ")), "")
+        if device and not device.startswith("utun"):
+            return subprocess.run(["/usr/sbin/ipconfig", "getifaddr", device],
+                                  capture_output=True, text=True, timeout=3).stdout.strip()
+        return ""
+    # A UDP connect selects the outgoing interface without sending a packet.
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.connect(("192.0.2.1", 9))
+        return probe.getsockname()[0]
+
+
+class LanAccess:
+    def __init__(self, port):
+        self.port = port
+        self.address = None
+        self.server = None
+        self.sockets = {}
+        self.lock = Lock()
+
+    def status(self):
+        return {"address": f"http://{self.address}:{self.port}/" if self.address else None}
+
+    def start(self, app, address=None):
+        if self.server:
+            return
+        if not address:
+            try:
+                address = local_network_address()
+            except (OSError, subprocess.SubprocessError) as exc:
+                raise ValueError("Подключите компьютер к локальной сети.") from exc
+        try:
+            ip = IPv4Address(address)
+        except ValueError:
+            raise ValueError("Укажите локальный IPv4-адрес компьютера.") from None
+        if not any(ip in network for network in PRIVATE_NETWORKS):
+            raise ValueError("Не найден локальный IPv4-адрес компьютера.")
+        trusted_hosts = ["localhost", "127.0.0.1", address]
+        app.config["TRUSTED_HOSTS"] = studio.app.config["TRUSTED_HOSTS"] = trusted_hosts
+        try:
+            server = create_server(app, host=address, port=self.port, map=self.sockets,
+                                   max_request_body_size=sys.maxsize, asyncore_loop_timeout=0.25)
+        except OSError as exc:
+            app.config["TRUSTED_HOSTS"] = studio.app.config["TRUSTED_HOSTS"] = trusted_hosts[:2]
+            raise ValueError("Не удалось открыть доступ по этому адресу. Проверьте подключение и порт.") from exc
+        self.server, self.address = server, address
+        Thread(target=server.run, name="clipstudio-lan", daemon=True).start()
+
+    def stop(self, app):
+        if self.server:
+            server = self.server
+            self.server = self.address = None
+            sockets, self.sockets = self.sockets, {}
+            server.close()
+            wasyncore.close_all(sockets, ignore_all=True)
+            server.task_dispatcher.shutdown(timeout=1)
+        app.config["TRUSTED_HOSTS"] = studio.app.config["TRUSTED_HOSTS"] = ["localhost", "127.0.0.1"]
+
+
+def create_app(data_dir, *, lan=None):
     uploads = data_dir / "videos"
     uploads.mkdir(parents=True, exist_ok=True)
     database = data_dir / "intake.sqlite3"
@@ -32,9 +112,9 @@ def create_app(data_dir):
         )""")
 
     app = Flask(__name__, static_folder=HERE / "web", static_url_path="/assets")
-    app.config.update(
-        TRUSTED_HOSTS=["localhost", "127.0.0.1"],
-    )
+    trusted_hosts = ["localhost", "127.0.0.1"]
+    app.config["TRUSTED_HOSTS"] = trusted_hosts
+    studio.app.config["TRUSTED_HOSTS"] = trusted_hosts
     studio.JOBS = data_dir / "projects"
     studio.app.config["ISOLATE_VIDEO_JOBS"] = True
     dispatcher = ThreadPoolExecutor(max_workers=1, thread_name_prefix="intake")
@@ -111,7 +191,7 @@ def create_app(data_dir):
 
     def route(environ, start_response):
         path = environ["PATH_INFO"]
-        if path in {"/", "/api/clips"} or path.startswith(("/api/tasks", "/assets/intake.")):
+        if path in {"/", "/api/clips", "/api/settings/lan"} or path.startswith(("/api/tasks", "/assets/intake.")):
             return intake_wsgi(environ, start_response)
         if path == "/studio":
             environ = {**environ, "PATH_INFO": "/"}
@@ -124,6 +204,27 @@ def create_app(data_dir):
     with closing(sqlite3.connect(database)) as db:
         for row in db.execute("SELECT id, kind, source FROM tasks ORDER BY rowid"):
             dispatcher.submit(dispatch, *row)
+
+    @app.route("/api/settings/lan", methods=["GET", "POST"])
+    def lan_settings():
+        if lan is None:
+            return {"error": "Управление сетью недоступно."}, 404
+        if request.remote_addr not in ("127.0.0.1", "::1"):
+            return {"error": "Управляйте доступом на компьютере, где запущен ClipStudio."}, 403
+        with lan.lock:
+            if request.method == "POST":
+                data = request.get_json(silent=True)
+                if (request.headers.get("X-Clip-Studio") != "1" or not isinstance(data, dict)
+                        or type(data.get("enabled")) is not bool):
+                    return {"error": "Проверьте настройки доступа."}, 400
+                try:
+                    if data["enabled"]:
+                        lan.start(app, os.getenv("CLIPSTUDIO_LAN_IP", "").strip() or None)
+                    else:
+                        lan.stop(app)
+                except ValueError as exc:
+                    return {"error": str(exc)}, 409
+            return lan.status(), 200, {"Cache-Control": "no-store"}
 
     @app.get("/")
     def index():
@@ -255,6 +356,15 @@ def create_app(data_dir):
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     port = int(os.getenv("CLIPSTUDIO_INTAKE_PORT", "8766"))
-    app = create_app(HERE / "workdir")
+    lan = LanAccess(port)
+    app = create_app(HERE / "workdir", lan=lan)
+    lan_ip = os.getenv("CLIPSTUDIO_LAN_IP", "").strip()
+    if lan_ip:
+        try:
+            lan.start(app, lan_ip)
+        except ValueError as exc:
+            logging.warning("%s", exc)
+        else:
+            print(f"ClipStudio по Wi-Fi — {lan.status()['address']}", flush=True)
     print(f"ClipStudio — http://127.0.0.1:{port}", flush=True)
     serve(app, host="127.0.0.1", port=port, max_request_body_size=sys.maxsize)

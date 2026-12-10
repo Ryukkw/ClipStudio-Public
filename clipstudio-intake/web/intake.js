@@ -81,6 +81,7 @@ function showPanel() {
   if (panel === broadcastsPanel) refreshBroadcasts();
   if (panel === settingsPanel) {
     loadKeyState();
+    updateLanAccess();
     refreshUsage();
     loadBroadcastSettings();
   }
@@ -254,6 +255,37 @@ async function refreshClips() {
     refreshingClips = false;
   }
 }
+
+const lanSettings = document.querySelector("#lan-settings");
+const lanToggle = document.querySelector("#lan-toggle");
+const lanAddress = document.querySelector("#lan-address");
+const lanStatus = document.querySelector("#lan-status");
+
+async function updateLanAccess(enabled) {
+  if (!["127.0.0.1", "localhost"].includes(location.hostname)) return;
+  lanSettings.hidden = false;
+  lanToggle.disabled = true;
+  try {
+    const options = enabled === undefined ? { cache: "no-store" } : {
+      method: "POST",
+      headers: { "X-Clip-Studio": "1", "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled }),
+    };
+    const response = await fetch("/api/settings/lan", options);
+    const config = await response.json();
+    if (!response.ok) throw new Error(config.error);
+    lanAddress.hidden = !config.address;
+    lanAddress.textContent = config.address || "";
+    lanAddress.href = config.address || "#";
+    lanStatus.textContent = config.address ? "Доступ включён. Адрес для устройств в этой сети" : "Доступ выключен.";
+    lanToggle.textContent = config.address ? "Выключить доступ" : "Включить доступ";
+  } catch (error) {
+    lanStatus.textContent = error.message || "Не удалось изменить доступ.";
+  } finally {
+    lanToggle.disabled = false;
+  }
+}
+lanToggle.onclick = () => updateLanAccess(lanAddress.hidden);
 
 function renderKeyState(config) {
   keyState.textContent = config.has_key ? "Ключ настроен." : "Ключ пока не настроен.";

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Новая задача · ClipStudio</title>
   <link rel="stylesheet" href="/assets/intake.css?v=broadcast-context">
-  <script src="/assets/intake.js?v=unlimited-video" defer></script>
+  <script src="/assets/intake.js?v=lan-access" defer></script>
 </head>
 <body>
   <header>
@@ -65,6 +65,14 @@
     </section>
     <section class="tab-panel settings" data-tab="settings" aria-labelledby="settings-title" hidden>
       <h1 id="settings-title">Настройки<span class="dot">.</span></h1>
+      <section id="lan-settings" class="key-form" aria-labelledby="lan-title" hidden>
+        <h3 id="lan-title">Доступ по Wi‑Fi</h3>
+        <p id="lan-status" role="status"></p>
+        <a id="lan-address" hidden></a>
+        <div class="actions">
+          <button id="lan-toggle" type="button" disabled>Включить доступ</button>
+        </div>
+      </section>
       <form id="key-form" class="key-form">
         <label for="openrouter-key">API-ключ OpenRouter</label>
         <p id="key-state">Проверяем настройки…</p>
