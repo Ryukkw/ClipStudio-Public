@@ -289,12 +289,13 @@ def render(folder, source, video_map, number, clip, words, aspect):
     (folder / subtitle).write_text(captions, encoding="utf-8")
     caption_file = None
     layout = None
-    if clip.get("preset") == "year-review":
+    preset = clip.get("preset")
+    if preset in ("year-review", "year-review-2026"):
         from clip_edit import parse_cues
         from year_review import prepare
 
         asset = f"{stem}-year-review"
-        caption_file = prepare(folder, clip["title"], parse_cues(captions), asset)
+        caption_file = prepare(folder, clip["title"], parse_cues(captions), asset, preset=preset)
         layout = f"{asset}.png"
     elif captions:
         from clip_edit import parse_srt, relative_words, write_ass
@@ -306,22 +307,25 @@ def render(folder, source, video_map, number, clip, words, aspect):
             "cues": parse_srt(folder / subtitle), "style": "white", "highlight": True,
             "highlight_color": "#ffe700",
         }, relative_words(words, start, end))
-    encode(folder, source, video_map, start, end, aspect, output, caption_file, layout=layout)
+    encode(folder, source, video_map, start, end, aspect, output, caption_file, layout=layout, layout_preset=preset)
     return dict(clip, video=output, subtitles=subtitle, created_at_ns=time_ns())
 
 
 def encode(folder, source, video_map, start, end, aspect, output, subtitle=None, *,
            framing="fit", volume=100, caption_style="white", ranges=None,
-           pan_x=0, pan_y=0, zoom=100, camera_points=(), preview=False, layout=None):
+           pan_x=0, pan_y=0, zoom=100, camera_points=(), preview=False, layout=None,
+           layout_preset="year-review"):
     sizes = OUTPUT_SIZES
     moving_camera = bool(not layout and camera_points and aspect in sizes and framing == "fill")
     if layout:
-        from year_review import HEIGHT, VIDEO_HEIGHT, VIDEO_WIDTH, VIDEO_X, VIDEO_Y, WIDTH
+        from year_review import HEIGHT, VIDEO_BOXES, WIDTH
+
+        x, y, video_width, video_height = VIDEO_BOXES[layout_preset]
 
         transform = (
-            f"scale={VIDEO_WIDTH}:{VIDEO_HEIGHT}:force_original_aspect_ratio=increase:"
-            f"force_divisible_by=2:reset_sar=1,crop={VIDEO_WIDTH}:{VIDEO_HEIGHT},"
-            f"pad={WIDTH}:{HEIGHT}:{VIDEO_X}:{VIDEO_Y}[footage];"
+            f"scale={video_width}:{video_height}:force_original_aspect_ratio=increase:"
+            f"force_divisible_by=2:reset_sar=1,crop={video_width}:{video_height},"
+            f"pad={WIDTH}:{HEIGHT}:{x}:{y}[footage];"
             f"movie={layout},format=rgba[graphics];[footage][graphics]overlay=format=auto,format=yuv420p"
         )
     elif aspect in sizes:

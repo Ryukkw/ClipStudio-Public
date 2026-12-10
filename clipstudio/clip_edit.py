@@ -96,7 +96,7 @@ def validate(data, duration, default_preset=None):
            for cue in removed_cues for lo, hi in ranges):
         raise ValueError("Удалённые реплики пересекаются с отрезками монтажа.")
     preset = data.get("preset", default_preset or "standard")
-    if preset not in ("standard", "year-review"):
+    if preset not in ("standard", "year-review", "year-review-2026"):
         raise ValueError("Выберите шаблон оформления.")
     aspect = data.get("aspect", "source")
     framing, style, volume = data.get("framing", "fit"), data.get("style", "white"), data.get("volume", 100)
@@ -517,7 +517,7 @@ def register(app, jobs, read_job, worker):
                     filmcraft = data.get("filmcraft", False)
                     if type(filmcraft) is not bool:
                         raise ValueError("Проверьте настройку архива FilmCraft.")
-                    needs_highlight = edit["highlight"] and edit["preset"] != "year-review"
+                    needs_highlight = edit["highlight"] and edit["preset"] == "standard"
                     timed_words = editor_words(folder, window, root) if needs_highlight else []
                     if needs_highlight and edit["cues"] and not timed_words:
                         return {"error": "Для подсветки сначала получите таймкоды слов."}, 409
@@ -536,13 +536,14 @@ def register(app, jobs, read_job, worker):
                                 "pan_y": edit["pan_y"], "zoom": edit["zoom"],
                                 "camera_points": edit.get("camera_points", [])}
                     preset_captions = None
-                    if edit["preset"] == "year-review":
+                    if edit["preset"] != "standard":
                         from year_review import prepare
 
                         preset_captions = prepare(output, clip["title"], parse_srt(output / "captions.srt"),
                                                   "year-review",
-                                                  fixed_lines=rendered_edit.get("fixed_caption_lines", False))
-                        settings["layout"] = "year-review.png"
+                                                  fixed_lines=rendered_edit.get("fixed_caption_lines", False),
+                                                  preset=edit["preset"])
+                        settings.update(layout="year-review.png", layout_preset=edit["preset"])
                     if filmcraft or not has_subtitles:
                         encode_original(folder, origin, output, ranges, aspect, "clean.mp4", **settings)
                     if has_subtitles and preset_captions:
@@ -575,8 +576,8 @@ def register(app, jobs, read_job, worker):
                     temp.write_text(json.dumps({"revision": revision, "edit": edit,
                                                 "video": "clip.mp4" if has_subtitles else "clean.mp4",
                                                 "filmcraft": filmcraft, "caption_layout": 1, "camera_timing": 2,
-                                                "preset_title": clip["title"] if edit["preset"] == "year-review" else None,
-                                                "preset_layout": 7 if edit["preset"] == "year-review" else None}),
+                                                "preset_title": clip["title"] if edit["preset"] != "standard" else None,
+                                                "preset_layout": 7 if edit["preset"] != "standard" else None}),
                                     encoding="utf-8")
                     with lock:
                         temp.replace(root / "latest.json")
@@ -608,11 +609,11 @@ def register(app, jobs, read_job, worker):
         folder, _, clip, root = find(job_id, number)
         if name == "preview.mp4":
             return send_from_directory(root, "window-preview.mp4", max_age=0)
-        if name == "year-review.png":
+        if name in ("year-review.png", "year-review-2026.png"):
             from year_review import artwork
 
             graphic = BytesIO()
-            artwork(clip["title"]).save(graphic, format="PNG")
+            artwork(clip["title"], Path(name).stem).save(graphic, format="PNG")
             graphic.seek(0)
             return send_file(graphic, mimetype="image/png", max_age=0)
         if name == "frames.json":
@@ -704,7 +705,7 @@ def register(app, jobs, read_job, worker):
                 latest = json.loads(latest_path.read_text(encoding="utf-8")) if latest_path.exists() else None
             if (latest and latest.get("caption_layout") == 1 and latest["edit"] == draft
                     and (not draft.get("camera_points") or latest.get("camera_timing") == 2)
-                    and (draft.get("preset", clip.get("preset")) != "year-review"
+                    and (draft.get("preset", clip.get("preset")) not in ("year-review", "year-review-2026")
                          or (latest.get("preset_layout") == 7 and latest.get("preset_title") == clip["title"]))):
                 result = latest["video"] if name == "clip.mp4" else name
                 response = redirect(url_for("editor_export", job_id=job_id, number=number,

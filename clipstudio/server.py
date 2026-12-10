@@ -347,8 +347,8 @@ def rename_title(job_id, number):
     if number is not None and not 1 <= number <= len(state["clips"]):
         return {"error": "Клип не найден."}, 404
     title = title.strip()
-    if number is not None and (data.get("preset") == "year-review"
-                               or state["clips"][number - 1].get("preset") == "year-review"):
+    if number is not None and (data.get("preset") in ("year-review", "year-review-2026")
+                               or state["clips"][number - 1].get("preset") in ("year-review", "year-review-2026")):
         lines = [line.strip() for line in title.replace("\r\n", "\n").split("\n")]
         if len(lines) > 2 or any(not line.isprintable() for line in lines):
             return {"error": "Введите заголовок в одну или две строки."}, 400
@@ -610,7 +610,7 @@ def create_manual_clip(job_id):
                    "title": title.strip() or "Фрагмент по стенограмме", "reason": "Выбран вручную",
                    "stage": "queued"}
         preset = payload.get("preset")
-        if preset == "year-review" and state.get("broadcast"):
+        if preset in ("year-review", "year-review-2026") and state.get("broadcast"):
             pending["preset"] = preset
         elif preset:
             return {"error": "Этот пресет доступен для трансляций."}, 400

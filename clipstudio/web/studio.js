@@ -431,7 +431,8 @@ async function updateBroadcast(job) {
   if (clipPreset.dataset.project !== job.id) {
     clipPreset.dataset.project = job.id;
     const presetKey = `clipstudio.broadcast.preset.${job.id}`;
-    clipPreset.value = localStorage.getItem(presetKey) === "year-review" ? "year-review" : "";
+    const savedPreset = localStorage.getItem(presetKey);
+    clipPreset.value = [...clipPreset.options].some(option => option.value === savedPreset) ? savedPreset : "";
     clipPreset.onchange = () => localStorage.setItem(presetKey, clipPreset.value);
   }
   byId("broadcast-tools").hidden = false;

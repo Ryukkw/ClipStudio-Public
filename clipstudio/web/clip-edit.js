@@ -17,7 +17,7 @@ let sourcePreset = "standard";
 const clipPreset = byId("clip-preset");
 
 function refreshPresetArtwork() {
-  if (yearReview) presetArtwork.src = `${api}/files/year-review.png?v=6&title=${encodeURIComponent(clipTitle.textContent)}`;
+  if (yearReview) presetArtwork.src = `${api}/files/${clipPreset.value}.png?v=6&title=${encodeURIComponent(clipTitle.textContent)}`;
 }
 const renameClipForm = byId("rename-clip");
 let nameInput = byId("clip-name-input");
@@ -2066,7 +2066,7 @@ function editSnapshot() {
 
 function applyPreset(preset) {
   clipPreset.value = preset;
-  yearReview = preset === "year-review";
+  yearReview = preset === "year-review" || preset === "year-review-2026";
   frame.dataset.preset = preset;
   presetArtwork.hidden = !yearReview;
   aspect.disabled = style.disabled = highlight.disabled = yearReview;

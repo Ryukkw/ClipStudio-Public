@@ -401,7 +401,7 @@
   font-display: swap;
 }
 
-.editor-shell #frame[data-preset="year-review"] video {
+.editor-shell #frame:is([data-preset="year-review"], [data-preset="year-review-2026"]) video {
   inset: 35.41667% auto auto 4.07407%;
   width: 91.85185%;
   height: 29.0625%;
@@ -414,7 +414,7 @@
   height: 100%;
   pointer-events: none;
 }
-.editor-shell #frame[data-preset="year-review"] #caption-preview {
+.editor-shell #frame:is([data-preset="year-review"], [data-preset="year-review-2026"]) #caption-preview {
   inset: 66.46% auto auto 50%;
   transform: translateX(-50%) scaleX(1.08);
   width: 54.44%;
@@ -423,3 +423,10 @@
   text-shadow: none;
   white-space: pre-wrap;
 }
+
+.editor-shell #frame[data-preset="year-review-2026"] video {
+  inset: 35.05208% auto auto 4.44444%;
+  width: 91.11111%;
+  height: 28.85417%;
+}
+.editor-shell #frame[data-preset="year-review-2026"] #caption-preview { top: 65.88542%; }
